@@ -12,6 +12,11 @@ import { WordGuessGame } from './games/WordGuessGame';
 import { adMobService, type AdStatusSnapshot, type RewardedAdRequest } from './services/admob';
 import { feedback } from './services/feedback';
 import {
+  notifyPortalGameplayStart,
+  notifyPortalGameplayStop,
+  notifyPortalHappyTime,
+} from './services/webPortals';
+import {
   getTodayKey,
   getYesterdayKey,
   loadProgress,
@@ -255,6 +260,7 @@ export const App: React.FC = () => {
         showBack={activeGame !== null}
         onBack={() => {
           setActiveGame(null);
+          notifyPortalGameplayStop();
           feedback.sound('tap');
         }}
         onToggleSound={() =>
@@ -348,6 +354,7 @@ export const App: React.FC = () => {
                     className="game-card"
                     onClick={() => {
                       setActiveGame(id);
+                      notifyPortalGameplayStart();
                       feedback.sound('tap');
                     }}
                   >
@@ -408,6 +415,7 @@ export const App: React.FC = () => {
             unlockedLevel={progress.flowUnlockedLevel}
             onSpendCoins={spendCoins}
             onWinLevel={(lvl, reward) => {
+              notifyPortalHappyTime();
               setProgress((prev) => ({
                 ...prev,
                 coins: prev.coins + reward,

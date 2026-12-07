@@ -1013,6 +1013,35 @@ body,
   color: #64748b;
 }
 
+@media (min-width: 520px) {
+  .app-shell {
+    border-left: 1px solid rgba(255, 255, 255, 0.06);
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.55);
+  }
+}
+
+@media (max-height: 760px) {
+  .main-content {
+    padding: 10px 14px 14px;
+    gap: 10px;
+  }
+  .top-bar {
+    padding: 10px 14px;
+  }
+  .flow-board,
+  .blast-board,
+  .grid-2048,
+  .sudoku-grid,
+  .mine-grid {
+    max-width: 340px;
+    margin: 0 auto;
+  }
+  .piece-slot {
+    min-height: 76px;
+  }
+}
+
 /* Banner & Modals */
 .banner-slot {
   position: fixed;

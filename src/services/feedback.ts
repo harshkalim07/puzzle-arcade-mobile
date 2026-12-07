@@ -6,11 +6,16 @@ type SoundKind = 'tap' | 'connect' | 'clear' | 'merge' | 'win' | 'error' | 'coin
 class FeedbackManager {
   private audioCtx: AudioContext | null = null;
   private soundEnabled = true;
+  private adMuted = false;
   private hapticsEnabled = true;
 
   public configure(soundEnabled: boolean, hapticsEnabled: boolean): void {
     this.soundEnabled = soundEnabled;
     this.hapticsEnabled = hapticsEnabled;
+  }
+
+  public setAdMuted(muted: boolean): void {
+    this.adMuted = muted;
   }
 
   private getContext(): AudioContext | null {
@@ -36,7 +41,7 @@ class FeedbackManager {
     gainAmount = 0.08,
     delay = 0,
   ): void {
-    if (!this.soundEnabled) return;
+    if (!this.soundEnabled || this.adMuted) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
