@@ -9,6 +9,13 @@ import {
   RewardAdPluginEvents,
 } from '@capacitor-community/admob';
 import { ADMOB_POLICY, getAdUnitIds } from '../config/admobConfig';
+import {
+  detectWebPortal,
+  initWebPortalSDK,
+  requestPortalInterstitial,
+  requestPortalRewardedAd,
+  type WebPortalKind,
+} from './webPortals';
 
 export interface RewardedAdRequest {
   placement: string;
@@ -17,6 +24,7 @@ export interface RewardedAdRequest {
 
 export interface AdStatusSnapshot {
   isNative: boolean;
+  portal: WebPortalKind;
   initialized: boolean;
   testingMode: boolean;
   bannerVisible: boolean;
@@ -30,6 +38,7 @@ type WebSimulatorHandler = (req: RewardedAdRequest) => Promise<boolean>;
 
 class AdMobManager {
   private initialized = false;
+  private portal: WebPortalKind = 'none';
   private bannerVisible = false;
   private rewardedReady = false;
   private interstitialReady = false;
@@ -59,6 +68,7 @@ class AdMobManager {
   public getStatus(): AdStatusSnapshot {
     return {
       isNative: this.isNativePlatform(),
+      portal: this.portal,
       initialized: this.initialized,
       testingMode: getAdUnitIds().testing,
       bannerVisible: this.bannerVisible,
@@ -82,11 +92,16 @@ class AdMobManager {
 
     const units = getAdUnitIds();
     if (!this.isNativePlatform()) {
+      this.portal = await initWebPortalSDK();
       this.initialized = true;
       this.rewardedReady = true;
       this.interstitialReady = true;
-      this.consentStatus = 'WEB_PREVIEW';
-      this.emitStatus('Web preview mode (native AdMob activates on Android/iOS)');
+      this.consentStatus = this.portal !== 'none' ? `PORTAL_${this.portal.toUpperCase()}` : 'WEB_PREVIEW';
+      this.emitStatus(
+        this.portal !== 'none'
+          ? `Portal SDK active (${this.portal})`
+          : 'Web preview mode (native AdMob activates on Android/iOS)',
+      );
       return;
     }
 
@@ -250,6 +265,12 @@ class AdMobManager {
     }
 
     if (!this.isNativePlatform()) {
+      const portalResult = await requestPortalRewardedAd();
+      if (portalResult !== null) {
+        this.emitStatus(`Portal rewarded (${req.placement}): ${portalResult}`);
+        return portalResult;
+      }
+
       if (this.webSimulatorHandler) {
         const rewarded = await this.webSimulatorHandler(req);
         this.emitStatus(
@@ -300,8 +321,13 @@ class AdMobManager {
     this.lastInterstitialTimestamp = now;
 
     if (!this.isNativePlatform()) {
-      this.emitStatus('Interstitial cooldown triggered (native only)');
-      return false;
+      const shown = await requestPortalInterstitial();
+      this.emitStatus(
+        shown
+          ? `Portal interstitial shown (${detectWebPortal()})`
+          : 'Interstitial cooldown triggered (native/portal)',
+      );
+      return shown;
     }
 
     try {

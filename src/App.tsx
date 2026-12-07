@@ -246,7 +246,7 @@ export const App: React.FC = () => {
   const currentMeta = activeGame ? GAME_META[activeGame] : null;
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${adStatus.isNative ? 'has-banner' : ''}`}>
       <TopBar
         title={currentMeta ? currentMeta.title : 'Puzzle Arcade'}
         subtitle={currentMeta ? currentMeta.subtitle : '6 Games • Offline Ready'}
@@ -494,11 +494,9 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      <footer className="banner-slot">
-        {adStatus.isNative
-          ? 'Google AdMob Adaptive Banner Active'
-          : 'AdMob Adaptive Banner Reserved Space (Native Android/iOS)'}
-      </footer>
+      {adStatus.isNative && (
+        <footer className="banner-slot">Google AdMob Adaptive Banner Active</footer>
+      )}
 
       <RewardAdModal
         request={pendingWebAd}
