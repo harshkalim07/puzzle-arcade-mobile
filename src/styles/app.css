@@ -823,6 +823,192 @@ body,
   box-shadow: 0 2px 0 #0e1526;
 }
 
+/* Block Blast Drag, Flash & Combo */
+.floating-drag-piece {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 70;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+}
+
+.blast-cell.flash-clear {
+  animation: blastFlash 0.42s ease-out;
+}
+
+@keyframes blastFlash {
+  0% {
+    background: #fef08a;
+    transform: scale(1.08);
+    box-shadow: 0 0 18px #fde047;
+  }
+  100% {
+    background: #141e36;
+    transform: scale(1);
+    box-shadow: none;
+  }
+}
+
+.combo-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fde047, #f59e0b);
+  color: #1f1203;
+  font-size: 0.78rem;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+}
+
+/* Minesweeper */
+.mine-grid {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: linear-gradient(180deg, #0d1426, #0a0f1e);
+  border: 2px solid rgba(255, 255, 255, 0.09);
+  border-radius: 18px;
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.48);
+}
+
+.mine-cell {
+  border: none;
+  border-radius: 7px;
+  font-family: inherit;
+  font-weight: 900;
+  font-size: 0.96rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.mine-cell.hidden {
+  background: linear-gradient(180deg, #28365b, #1c2745);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.mine-cell.flagged {
+  background: linear-gradient(180deg, #3b2e4a, #281f36);
+  border: 1px solid rgba(251, 113, 133, 0.45);
+}
+
+.mine-cell.revealed {
+  background: #11182c;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.mine-cell.exploded {
+  background: rgba(244, 63, 94, 0.45);
+  border: 1px solid #fb7185;
+}
+
+/* Word Guess */
+.word-board {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 310px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.word-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.word-tile {
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: #131c33;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.word-tile.typed {
+  border-color: rgba(129, 140, 248, 0.65);
+  background: #1b2747;
+}
+
+.word-tile.correct {
+  background: #10b981;
+  border-color: #34d399;
+  color: #022c22;
+}
+
+.word-tile.present {
+  background: #f59e0b;
+  border-color: #fbbf24;
+  color: #1c1002;
+}
+
+.word-tile.absent {
+  background: #334155;
+  border-color: #475569;
+  color: #cbd5e1;
+}
+
+.word-keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.word-kb-row {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.word-kb-key {
+  flex: 1;
+  max-width: 36px;
+  height: 42px;
+  border: none;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #27355a, #1b2540);
+  color: var(--text-main);
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #0e1424;
+}
+
+.word-kb-key.wide {
+  max-width: 56px;
+  flex: 1.5;
+  font-size: 0.68rem;
+}
+
+.word-kb-key.correct {
+  background: #10b981;
+  color: #022c22;
+}
+
+.word-kb-key.present {
+  background: #f59e0b;
+  color: #1c1002;
+}
+
+.word-kb-key.absent {
+  background: #1e293b;
+  color: #64748b;
+}
+
 /* Banner & Modals */
 .banner-slot {
   position: fixed;

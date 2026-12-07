@@ -49,10 +49,14 @@ A ready-to-run workflow is already included at `.github/workflows/android-build.
 1. Push this project to a GitHub repository (`main` branch).
 2. For production ads, in your GitHub repo go to **Settings -> Secrets and variables -> Actions**:
    - **Variables:** set `VITE_ADMOB_TESTING` to `false`
-   - **Secrets:** set `VITE_ADMOB_ANDROID_BANNER_ID`, `VITE_ADMOB_ANDROID_INTERSTITIAL_ID`, and `VITE_ADMOB_ANDROID_REWARDED_ID`
+   - **Secrets (AdMob):** set `ADMOB_ANDROID_APP_ID`, `VITE_ADMOB_ANDROID_BANNER_ID`, `VITE_ADMOB_ANDROID_INTERSTITIAL_ID`, and `VITE_ADMOB_ANDROID_REWARDED_ID`
+   - **Secrets (Play Store Signing):** generate a release keystore once (`keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`), base64-encode it, and save `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`
 3. Open the **Actions** tab on GitHub, select **Build Android APK & AAB**, and download:
    - `puzzle-arcade-debug-apk` (`app-debug.apk` to test directly on your Android phone)
-   - `puzzle-arcade-release-aab` (`app-release.aab` for Google Play Console — sign with your release keystore before Play Store upload)
+   - `puzzle-arcade-release-aab` (`app-release.aab` — automatically signed if keystore secrets are set!)
+
+### Privacy Policy
+A Play Store & AdMob compliant Privacy Policy is included at `public/privacy-policy.html` (available at `/privacy-policy.html` when hosted on GitHub Pages, Vercel, or Netlify).
 
 ### Option B: Local Build with Android Studio
 1. Install **Android Studio** (includes Android SDK & Gradle).

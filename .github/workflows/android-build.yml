@@ -47,8 +47,35 @@ jobs:
           npm run build
           npx cap sync android
 
+      - name: Inject Production AdMob App ID (if configured)
+        env:
+          ADMOB_APP_ID: ${{ secrets.ADMOB_ANDROID_APP_ID }}
+        run: |
+          if [ -n "$ADMOB_APP_ID" ]; then
+            sed -i "s|ca-app-pub-3940256099942544~3347511713|${ADMOB_APP_ID}|g" android/app/src/main/AndroidManifest.xml
+            echo "Injected production AdMob App ID into AndroidManifest.xml"
+          else
+            echo "Using test AdMob App ID"
+          fi
+
+      - name: Decode Release Keystore (if configured)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
+            echo "Release keystore decoded for signed AAB"
+          else
+            echo "No release keystore secret configured; building unsigned release AAB"
+          fi
+
       - name: Build Debug APK & Release AAB
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug bundleRelease

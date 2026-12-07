@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Bomb, RotateCcw, Tv } from 'lucide-react';
 import { adMobService } from '../services/admob';
 import { feedback } from '../services/feedback';
@@ -18,8 +18,17 @@ interface PieceShape {
   color: string;
 }
 
+interface DragState {
+  trayIdx: number;
+  piece: PieceShape;
+  clientX: number;
+  clientY: number;
+  isTouch: boolean;
+}
+
 const GRID_SIZE = 8;
 const REVIVE_COST = 40;
+const TOUCH_DRAG_LIFT_PX = 64;
 
 const PIECE_POOL: Omit<PieceShape, 'id'>[] = [
   { cells: [[0, 0]], color: '#22d3ee' },
@@ -83,6 +92,13 @@ function hasAnyMove(board: (string | null)[][], tray: (PieceShape | null)[]): bo
   return false;
 }
 
+function getPieceDims(piece: PieceShape): { rows: number; cols: number } {
+  return {
+    rows: Math.max(...piece.cells.map(([r]) => r)) + 1,
+    cols: Math.max(...piece.cells.map(([, c]) => c)) + 1,
+  };
+}
+
 export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
   coins,
   bestScore,
@@ -95,17 +111,56 @@ export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
   const [tray, setTray] = useState<(PieceShape | null)[]>(() => randomTray());
   const [selectedIdx, setSelectedIdx] = useState<number | null>(0);
   const [hoverCell, setHoverCell] = useState<[number, number] | null>(null);
+  const [dragState, setDragState] = useState<DragState | null>(null);
+  const [flashingCells, setFlashingCells] = useState<Set<string>>(() => new Set());
+  const [comboText, setComboText] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
 
-  const selectedPiece = selectedIdx !== null ? tray[selectedIdx] : null;
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const dragMovedRef = useRef(false);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const activePiece = dragState ? dragState.piece : selectedIdx !== null ? tray[selectedIdx] : null;
+
+  const getBoardAnchorFromPointer = (
+    clientX: number,
+    clientY: number,
+    piece: PieceShape,
+    isTouch: boolean,
+  ): [number, number] | null => {
+    const el = boardRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const liftedY = isTouch ? clientY - TOUCH_DRAG_LIFT_PX : clientY;
+    if (
+      clientX < rect.left ||
+      clientX > rect.right ||
+      liftedY < rect.top ||
+      liftedY > rect.bottom
+    ) {
+      return null;
+    }
+    const cellW = rect.width / GRID_SIZE;
+    const cellH = rect.height / GRID_SIZE;
+    const { rows, cols } = getPieceDims(piece);
+    const centerC = (clientX - rect.left) / cellW;
+    const centerR = (liftedY - rect.top) / cellH;
+    const anchorR = Math.round(centerR - rows / 2);
+    const anchorC = Math.round(centerC - cols / 2);
+    return [anchorR, anchorC];
+  };
+
+  const previewAnchor = dragState
+    ? getBoardAnchorFromPointer(dragState.clientX, dragState.clientY, dragState.piece, dragState.isTouch)
+    : hoverCell;
 
   const previewSet = useMemo(() => {
     const map = new Map<string, boolean>();
-    if (!selectedPiece || !hoverCell) return map;
-    const [hr, hc] = hoverCell;
-    const ok = canPlace(board, selectedPiece, hr, hc);
-    selectedPiece.cells.forEach(([dr, dc]) => {
+    if (!activePiece || !previewAnchor) return map;
+    const [hr, hc] = previewAnchor;
+    const ok = canPlace(board, activePiece, hr, hc);
+    activePiece.cells.forEach(([dr, dc]) => {
       const r = hr + dr;
       const c = hc + dc;
       if (r >= 0 && r < GRID_SIZE && c >= 0 && c < GRID_SIZE) {
@@ -113,11 +168,11 @@ export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
       }
     });
     return map;
-  }, [board, hoverCell, selectedPiece]);
+  }, [activePiece, board, previewAnchor]);
 
-  const placeAt = (r: number, c: number) => {
-    if (gameOver || selectedIdx === null) return;
-    const piece = tray[selectedIdx];
+  const placePieceAt = (pieceIdx: number, r: number, c: number) => {
+    if (gameOver) return;
+    const piece = tray[pieceIdx];
     if (!piece || !canPlace(board, piece, r, c)) {
       feedback.sound('error');
       void feedback.haptic('error');
@@ -136,11 +191,18 @@ export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
       if (nextBoard.every((row) => row[i] !== null)) fullCols.push(i);
     }
 
+    const clearedSet = new Set<string>();
     fullRows.forEach((rowIdx) => {
-      for (let col = 0; col < GRID_SIZE; col++) nextBoard[rowIdx][col] = null;
+      for (let col = 0; col < GRID_SIZE; col++) {
+        clearedSet.add(`${rowIdx},${col}`);
+        nextBoard[rowIdx][col] = null;
+      }
     });
     fullCols.forEach((colIdx) => {
-      for (let row = 0; row < GRID_SIZE; row++) nextBoard[row][colIdx] = null;
+      for (let row = 0; row < GRID_SIZE; row++) {
+        clearedSet.add(`${row},${colIdx}`);
+        nextBoard[row][colIdx] = null;
+      }
     });
 
     const linesCleared = fullRows.length + fullCols.length;
@@ -148,6 +210,13 @@ export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
     const nextScore = score + gained;
 
     if (linesCleared > 0) {
+      setFlashingCells(clearedSet);
+      setComboText(linesCleared >= 2 ? `COMBO x${linesCleared}! +${gained}` : `+${gained}`);
+      window.setTimeout(() => {
+        setFlashingCells(new Set());
+        setComboText(null);
+      }, 450);
+
       feedback.sound('clear');
       void feedback.haptic('success');
       if (linesCleared >= 2) {
@@ -159,7 +228,7 @@ export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
       void feedback.haptic('light');
     }
 
-    let nextTray = tray.map((item, idx) => (idx === selectedIdx ? null : item));
+    let nextTray = tray.map((item, idx) => (idx === pieceIdx ? null : item));
     if (nextTray.every((item) => item === null)) {
       nextTray = randomTray();
     }
@@ -182,7 +251,6 @@ export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
 
   const triggerReviveBlast = () => {
     const nextBoard = board.map((row) => [...row]);
-    // Clear center 4x4 area & refresh tray
     for (let r = 2; r <= 5; r++) {
       for (let c = 2; c <= 5; c++) {
         nextBoard[r][c] = null;
@@ -224,8 +292,13 @@ export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
     void adMobService.trackRoundAndMaybeShowInterstitial();
   };
 
+  const dragDims = dragState ? getPieceDims(dragState.piece) : null;
+  const dragOccupied = dragState
+    ? new Set(dragState.piece.cells.map(([r, c]) => `${r},${c}`))
+    : null;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, position: 'relative' }}>
       <div className="game-toolbar">
         <div className="score-boxes">
           <div className="score-box">
@@ -238,12 +311,15 @@ export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
           </div>
         </div>
 
+        {comboText ? <span className="combo-pill">{comboText}</span> : null}
+
         <button className="icon-btn" onClick={restartRun} aria-label="New game">
           <RotateCcw size={17} />
         </button>
       </div>
 
       <div
+        ref={boardRef}
         className="blast-board"
         onMouseLeave={() => setHoverCell(null)}
       >
@@ -251,51 +327,103 @@ export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
           row.map((cellColor, c) => {
             const key = `${r},${c}`;
             const preview = previewSet.get(key);
-            const cls =
-              preview === true
-                ? 'blast-cell preview-ok'
-                : preview === false
-                  ? 'blast-cell preview-bad'
-                  : cellColor
-                    ? 'blast-cell filled'
-                    : 'blast-cell';
+            const isFlashing = flashingCells.has(key);
+            const cls = [
+              'blast-cell',
+              cellColor ? 'filled' : '',
+              preview === true ? 'preview-ok' : '',
+              preview === false ? 'preview-bad' : '',
+              isFlashing ? 'flash-clear' : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
             return (
               <div
                 key={key}
                 className={cls}
                 style={cellColor ? { background: cellColor } : undefined}
                 onMouseEnter={() => setHoverCell([r, c])}
-                onClick={() => placeAt(r, c)}
+                onClick={() => {
+                  if (selectedIdx !== null) placePieceAt(selectedIdx, r, c);
+                }}
               />
             );
           }),
         )}
       </div>
 
-      <div className="piece-tray">
+      <div className="piece-tray" style={{ touchAction: 'none' }}>
         {tray.map((piece, idx) => {
           if (!piece) {
             return <div key={idx} className="piece-slot used" />;
           }
-          const maxR = Math.max(...piece.cells.map(([r]) => r)) + 1;
-          const maxC = Math.max(...piece.cells.map(([, c]) => c)) + 1;
+          const { rows, cols } = getPieceDims(piece);
           const occupied = new Set(piece.cells.map(([r, c]) => `${r},${c}`));
+          const isBeingDragged = dragState?.trayIdx === idx;
           return (
             <button
               key={piece.id}
               className={`piece-slot ${selectedIdx === idx ? 'selected' : ''}`}
-              onClick={() => {
+              style={{ opacity: isBeingDragged ? 0.25 : 1, touchAction: 'none' }}
+              onPointerDown={(e) => {
+                if (gameOver) return;
+                (e.currentTarget as HTMLButtonElement).setPointerCapture(e.pointerId);
+                dragStartRef.current = { x: e.clientX, y: e.clientY };
+                dragMovedRef.current = false;
                 setSelectedIdx(idx);
+                setDragState({
+                  trayIdx: idx,
+                  piece,
+                  clientX: e.clientX,
+                  clientY: e.clientY,
+                  isTouch: e.pointerType === 'touch',
+                });
                 feedback.sound('tap');
               }}
+              onPointerMove={(e) => {
+                if (!dragState || dragState.trayIdx !== idx) return;
+                if (dragStartRef.current) {
+                  const dist = Math.hypot(
+                    e.clientX - dragStartRef.current.x,
+                    e.clientY - dragStartRef.current.y,
+                  );
+                  if (dist > 8) dragMovedRef.current = true;
+                }
+                setDragState((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        clientX: e.clientX,
+                        clientY: e.clientY,
+                      }
+                    : null,
+                );
+              }}
+              onPointerUp={(e) => {
+                if (!dragState || dragState.trayIdx !== idx) return;
+                const currentDrag = dragState;
+                setDragState(null);
+                if (dragMovedRef.current) {
+                  const target = getBoardAnchorFromPointer(
+                    e.clientX,
+                    e.clientY,
+                    currentDrag.piece,
+                    currentDrag.isTouch,
+                  );
+                  if (target) {
+                    placePieceAt(idx, target[0], target[1]);
+                  }
+                }
+              }}
+              onPointerCancel={() => setDragState(null)}
             >
               <div
                 className="mini-piece-grid"
-                style={{ gridTemplateColumns: `repeat(${maxC}, 14px)` }}
+                style={{ gridTemplateColumns: `repeat(${cols}, 14px)` }}
               >
-                {Array.from({ length: maxR * maxC }, (_, i) => {
-                  const pr = Math.floor(i / maxC);
-                  const pc = i % maxC;
+                {Array.from({ length: rows * cols }, (_, i) => {
+                  const pr = Math.floor(i / cols);
+                  const pc = i % cols;
                   const on = occupied.has(`${pr},${pc}`);
                   return (
                     <span
@@ -311,8 +439,43 @@ export const BlockBlastGame: React.FC<BlockBlastGameProps> = ({
         })}
       </div>
 
+      {dragState && dragDims && dragOccupied && dragMovedRef.current && (
+        <div
+          className="floating-drag-piece"
+          style={{
+            left: dragState.clientX,
+            top: dragState.isTouch ? dragState.clientY - TOUCH_DRAG_LIFT_PX : dragState.clientY,
+          }}
+        >
+          <div
+            className="mini-piece-grid"
+            style={{ gridTemplateColumns: `repeat(${dragDims.cols}, 28px)`, gap: 4 }}
+          >
+            {Array.from({ length: dragDims.rows * dragDims.cols }, (_, i) => {
+              const pr = Math.floor(i / dragDims.cols);
+              const pc = i % dragDims.cols;
+              const on = dragOccupied.has(`${pr},${pc}`);
+              return (
+                <span
+                  key={i}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 6,
+                    background: on ? dragState.piece.color : 'transparent',
+                    boxShadow: on
+                      ? 'inset 0 2px 0 rgba(255,255,255,0.35), 0 6px 14px rgba(0,0,0,0.45)'
+                      : 'none',
+                  }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <p style={{ margin: 0, textAlign: 'center', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-        Select a block below, then tap a cell on the 8x8 grid to place it. Clear rows or columns!
+        Drag blocks onto the grid (or tap a block then tap a cell). Clear rows & columns!
       </p>
 
       {gameOver && (

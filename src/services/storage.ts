@@ -1,4 +1,4 @@
-export type GameId = 'flow' | 'blockblast' | 'merge2048' | 'sudoku';
+export type GameId = 'flow' | 'blockblast' | 'merge2048' | 'sudoku' | 'minesweeper' | 'wordguess';
 
 export interface PlayerProgress {
   coins: number;
@@ -11,6 +11,8 @@ export interface PlayerProgress {
   merge2048Best: number;
   merge2048MaxTile: number;
   sudokuWins: number;
+  minesweeperWins: number;
+  wordWins: number;
   totalSolved: number;
 }
 
@@ -27,6 +29,8 @@ const DEFAULT_PROGRESS: PlayerProgress = {
   merge2048Best: 0,
   merge2048MaxTile: 0,
   sudokuWins: 0,
+  minesweeperWins: 0,
+  wordWins: 0,
   totalSolved: 0,
 };
 

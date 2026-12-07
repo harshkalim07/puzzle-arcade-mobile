@@ -6,7 +6,9 @@ import { ADMOB_POLICY } from './config/admobConfig';
 import { BlockBlastGame } from './games/BlockBlastGame';
 import { FlowConnectGame } from './games/FlowConnectGame';
 import { Merge2048Game } from './games/Merge2048Game';
+import { MinesweeperGame } from './games/MinesweeperGame';
 import { MiniSudokuGame } from './games/MiniSudokuGame';
+import { WordGuessGame } from './games/WordGuessGame';
 import { adMobService, type AdStatusSnapshot, type RewardedAdRequest } from './services/admob';
 import { feedback } from './services/feedback';
 import {
@@ -40,7 +42,7 @@ const GAME_META: Record<
   blockblast: {
     title: 'Block Blast',
     subtitle: '8x8 line clearer',
-    desc: 'Drop blocks, blast lines & chain huge combos.',
+    desc: 'Drag blocks, blast lines & chain huge combos.',
     badge: 'Arcade',
     accent: '#fbbf24',
     previewBg: 'linear-gradient(135deg, rgba(251,191,36,0.24), rgba(249,115,22,0.14))',
@@ -60,6 +62,22 @@ const GAME_META: Record<
     badge: 'Logic',
     accent: '#34d399',
     previewBg: 'linear-gradient(135deg, rgba(16,185,129,0.24), rgba(6,182,212,0.14))',
+  },
+  minesweeper: {
+    title: 'Minesweeper',
+    subtitle: 'Sweep & flag mines',
+    desc: 'Uncover safe tiles and flag hidden bombs.',
+    badge: 'Tactical',
+    accent: '#fb7185',
+    previewBg: 'linear-gradient(135deg, rgba(244,63,94,0.24), rgba(251,146,60,0.14))',
+  },
+  wordguess: {
+    title: 'Word Guess',
+    subtitle: '5-letter deduction',
+    desc: 'Crack the hidden 5-letter word in 6 tries.',
+    badge: 'Word',
+    accent: '#60a5fa',
+    previewBg: 'linear-gradient(135deg, rgba(59,130,246,0.24), rgba(16,185,129,0.14))',
   },
 };
 
@@ -204,6 +222,24 @@ export const App: React.FC = () => {
             <span style={{ background: '#1e293b', color: '#e2e8f0' }}>2</span>
           </div>
         );
+      case 'minesweeper':
+        return (
+          <div className="mini-art-2048">
+            <span style={{ background: '#1e293b', color: '#38bdf8' }}>1</span>
+            <span style={{ background: '#3b2e4a', color: '#fb7185' }}>🚩</span>
+            <span style={{ background: '#1e293b', color: '#34d399' }}>2</span>
+            <span style={{ background: '#3b1c2a', color: '#fff' }}>💣</span>
+          </div>
+        );
+      case 'wordguess':
+        return (
+          <div className="mini-art-2048">
+            <span style={{ background: '#10b981', color: '#022c22' }}>P</span>
+            <span style={{ background: '#f59e0b', color: '#1c1002' }}>L</span>
+            <span style={{ background: '#334155', color: '#cbd5e1' }}>A</span>
+            <span style={{ background: '#10b981', color: '#022c22' }}>Y</span>
+          </div>
+        );
     }
   };
 
@@ -213,7 +249,7 @@ export const App: React.FC = () => {
     <div className="app-shell">
       <TopBar
         title={currentMeta ? currentMeta.title : 'Puzzle Arcade'}
-        subtitle={currentMeta ? currentMeta.subtitle : '4 Games • Offline Ready'}
+        subtitle={currentMeta ? currentMeta.subtitle : '6 Games • Offline Ready'}
         coins={progress.coins}
         soundEnabled={progress.soundEnabled}
         showBack={activeGame !== null}
@@ -287,7 +323,7 @@ export const App: React.FC = () => {
 
             <div className="section-heading">
               <h2>Choose a Game</h2>
-              <span>4 Modes</span>
+              <span>6 Modes</span>
             </div>
 
             <section className="games-grid">
@@ -300,7 +336,11 @@ export const App: React.FC = () => {
                       ? `Best ${progress.blockBlastBest}`
                       : id === 'merge2048'
                         ? `Best ${progress.merge2048Best}`
-                        : `Wins ${progress.sudokuWins}`;
+                        : id === 'sudoku'
+                          ? `Wins ${progress.sudokuWins}`
+                          : id === 'minesweeper'
+                            ? `Wins ${progress.minesweeperWins}`
+                            : `Wins ${progress.wordWins}`;
 
                 return (
                   <button
@@ -406,7 +446,7 @@ export const App: React.FC = () => {
             onEarnCoins={earnCoins}
             onNotify={notify}
           />
-        ) : (
+        ) : activeGame === 'sudoku' ? (
           <MiniSudokuGame
             coins={progress.coins}
             wins={progress.sudokuWins}
@@ -416,6 +456,36 @@ export const App: React.FC = () => {
                 ...prev,
                 coins: prev.coins + reward,
                 sudokuWins: prev.sudokuWins + 1,
+                totalSolved: prev.totalSolved + 1,
+              }));
+            }}
+            onNotify={notify}
+          />
+        ) : activeGame === 'minesweeper' ? (
+          <MinesweeperGame
+            coins={progress.coins}
+            wins={progress.minesweeperWins}
+            onSpendCoins={spendCoins}
+            onWin={(reward) => {
+              setProgress((prev) => ({
+                ...prev,
+                coins: prev.coins + reward,
+                minesweeperWins: prev.minesweeperWins + 1,
+                totalSolved: prev.totalSolved + 1,
+              }));
+            }}
+            onNotify={notify}
+          />
+        ) : (
+          <WordGuessGame
+            coins={progress.coins}
+            wins={progress.wordWins}
+            onSpendCoins={spendCoins}
+            onWin={(reward) => {
+              setProgress((prev) => ({
+                ...prev,
+                coins: prev.coins + reward,
+                wordWins: prev.wordWins + 1,
                 totalSolved: prev.totalSolved + 1,
               }));
             }}
