@@ -4,6 +4,7 @@ export type WebPortalKind = 'none' | 'crazygames' | 'poki';
 
 interface CrazyGamesSDK {
   init?: () => Promise<void>;
+  environment?: string;
   game?: {
     gameplayStart?: () => void;
     gameplayStop?: () => void;
@@ -17,7 +18,7 @@ interface CrazyGamesSDK {
         adFinished?: () => void;
         adError?: (err: unknown) => void;
       },
-    ) => void;
+    ) => Promise<void> | void;
   };
 }
 
@@ -37,6 +38,13 @@ declare global {
   }
 }
 
+let initPromise: Promise<WebPortalKind> | null = null;
+let lastPortalAdError: string | null = null;
+
+export function getLastPortalAdError(): string | null {
+  return lastPortalAdError;
+}
+
 export function detectWebPortal(): WebPortalKind {
   if (typeof window === 'undefined') return 'none';
   if (window.CrazyGames?.SDK) return 'crazygames';
@@ -47,18 +55,24 @@ export function detectWebPortal(): WebPortalKind {
 }
 
 export async function initWebPortalSDK(): Promise<WebPortalKind> {
-  const kind = detectWebPortal();
-  try {
-    if (kind === 'crazygames' && window.CrazyGames?.SDK?.init) {
-      await window.CrazyGames.SDK.init();
-    } else if (kind === 'poki' && window.PokiSDK?.init) {
-      await window.PokiSDK.init();
-      window.PokiSDK.gameLoadingFinished?.();
+  if (initPromise) return initPromise;
+
+  initPromise = (async () => {
+    const kind = detectWebPortal();
+    try {
+      if (kind === 'crazygames' && window.CrazyGames?.SDK?.init) {
+        await window.CrazyGames.SDK.init();
+      } else if (kind === 'poki' && window.PokiSDK?.init) {
+        await window.PokiSDK.init();
+        window.PokiSDK.gameLoadingFinished?.();
+      }
+    } catch {
+      // Portal SDK not active or disabled in preview
     }
-  } catch {
-    // Portal SDK not active or blocked locally
-  }
-  return kind;
+    return kind;
+  })();
+
+  return initPromise;
 }
 
 export function notifyPortalGameplayStart(): void {
@@ -83,21 +97,41 @@ export function notifyPortalGameplayStop(): void {
 
 export async function requestPortalRewardedAd(): Promise<boolean | null> {
   if (typeof window === 'undefined') return null;
+  lastPortalAdError = null;
+  await initWebPortalSDK();
 
   if (window.CrazyGames?.SDK?.ad?.requestAd) {
     const requestAd = window.CrazyGames.SDK.ad.requestAd;
     return new Promise<boolean>((resolve) => {
-      requestAd('rewarded', {
-        adStarted: () => feedback.setAdMuted(true),
-        adFinished: () => {
-          feedback.setAdMuted(false);
-          resolve(true);
-        },
-        adError: () => {
-          feedback.setAdMuted(false);
-          resolve(false);
-        },
-      });
+      let settled = false;
+      const finish = (ok: boolean, errMsg?: string) => {
+        if (settled) return;
+        settled = true;
+        feedback.setAdMuted(false);
+        if (errMsg) lastPortalAdError = errMsg;
+        resolve(ok);
+      };
+
+      try {
+        const maybePromise = requestAd('rewarded', {
+          adStarted: () => feedback.setAdMuted(true),
+          adFinished: () => finish(true),
+          adError: (err) => {
+            const msg =
+              err && typeof err === 'object' && 'code' in err
+                ? String((err as { code?: unknown }).code)
+                : 'adUnavailable';
+            finish(false, msg);
+          },
+        });
+        if (maybePromise && typeof (maybePromise as Promise<void>).catch === 'function') {
+          (maybePromise as Promise<void>).catch((err) => {
+            finish(false, err instanceof Error ? err.message : 'adError');
+          });
+        }
+      } catch (err) {
+        finish(false, err instanceof Error ? err.message : 'adError');
+      }
     });
   }
 
@@ -106,9 +140,11 @@ export async function requestPortalRewardedAd(): Promise<boolean | null> {
       feedback.setAdMuted(true);
       const ok = await window.PokiSDK.rewardedBreak();
       feedback.setAdMuted(false);
+      if (!ok) lastPortalAdError = 'adSkipped';
       return ok;
     } catch {
       feedback.setAdMuted(false);
+      lastPortalAdError = 'adError';
       return false;
     }
   }
@@ -118,21 +154,31 @@ export async function requestPortalRewardedAd(): Promise<boolean | null> {
 
 export async function requestPortalInterstitial(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
+  await initWebPortalSDK();
 
   if (window.CrazyGames?.SDK?.ad?.requestAd) {
     const requestAd = window.CrazyGames.SDK.ad.requestAd;
     return new Promise<boolean>((resolve) => {
-      requestAd('midgame', {
-        adStarted: () => feedback.setAdMuted(true),
-        adFinished: () => {
-          feedback.setAdMuted(false);
-          resolve(true);
-        },
-        adError: () => {
-          feedback.setAdMuted(false);
-          resolve(false);
-        },
-      });
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        feedback.setAdMuted(false);
+        resolve(ok);
+      };
+
+      try {
+        const maybePromise = requestAd('midgame', {
+          adStarted: () => feedback.setAdMuted(true),
+          adFinished: () => finish(true),
+          adError: () => finish(false),
+        });
+        if (maybePromise && typeof (maybePromise as Promise<void>).catch === 'function') {
+          (maybePromise as Promise<void>).catch(() => finish(false));
+        }
+      } catch {
+        finish(false);
+      }
     });
   }
 

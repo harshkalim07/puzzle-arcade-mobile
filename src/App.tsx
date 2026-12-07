@@ -118,13 +118,15 @@ export const App: React.FC = () => {
           setPendingWebAd(req);
         }),
     );
+    adMobService.registerAdUnavailableHandler(notify);
     void adMobService.initialize();
 
     return () => {
       unsub();
       adMobService.registerWebSimulator(null);
+      adMobService.registerAdUnavailableHandler(null);
     };
-  }, []);
+  }, [notify]);
 
   const earnCoins = useCallback((amount: number) => {
     setProgress((prev) => ({ ...prev, coins: prev.coins + amount }));

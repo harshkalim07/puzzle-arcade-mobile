@@ -11,6 +11,7 @@ import {
 import { ADMOB_POLICY, getAdUnitIds } from '../config/admobConfig';
 import {
   detectWebPortal,
+  getLastPortalAdError,
   initWebPortalSDK,
   requestPortalInterstitial,
   requestPortalRewardedAd,
@@ -47,6 +48,7 @@ class AdMobManager {
   private lastInterstitialTimestamp = 0;
   private completedRoundsSinceAd = 0;
   private webSimulatorHandler: WebSimulatorHandler | null = null;
+  private onAdUnavailableHandler: ((msg: string) => void) | null = null;
   private statusListeners = new Set<(status: AdStatusSnapshot) => void>();
 
   public isNativePlatform(): boolean {
@@ -55,6 +57,10 @@ class AdMobManager {
 
   public registerWebSimulator(handler: WebSimulatorHandler | null): void {
     this.webSimulatorHandler = handler;
+  }
+
+  public registerAdUnavailableHandler(handler: ((msg: string) => void) | null): void {
+    this.onAdUnavailableHandler = handler;
   }
 
   public subscribe(listener: (status: AdStatusSnapshot) => void): () => void {
@@ -267,7 +273,19 @@ class AdMobManager {
     if (!this.isNativePlatform()) {
       const portalResult = await requestPortalRewardedAd();
       if (portalResult !== null) {
-        this.emitStatus(`Portal rewarded (${req.placement}): ${portalResult}`);
+        const errCode = getLastPortalAdError();
+        this.emitStatus(
+          portalResult
+            ? `Portal rewarded (${req.placement})`
+            : `Ad unavailable (${errCode || 'skipped'})`,
+        );
+        if (!portalResult && this.onAdUnavailableHandler) {
+          this.onAdUnavailableHandler(
+            errCode === 'adsDisabled'
+              ? 'Ads are disabled in Basic Launch — use your Coins!'
+              : 'Ad unavailable right now — try again or use Coins!',
+          );
+        }
         return portalResult;
       }
 
