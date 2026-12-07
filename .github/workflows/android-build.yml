@@ -36,27 +36,24 @@ jobs:
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install dependencies and build web bundle
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Debug APK (Safe AdMob Test Ads)
         env:
-          VITE_ADMOB_TESTING: ${{ vars.VITE_ADMOB_TESTING || 'true' }}
-          VITE_ADMOB_ANDROID_BANNER_ID: ${{ secrets.VITE_ADMOB_ANDROID_BANNER_ID }}
-          VITE_ADMOB_ANDROID_INTERSTITIAL_ID: ${{ secrets.VITE_ADMOB_ANDROID_INTERSTITIAL_ID }}
-          VITE_ADMOB_ANDROID_REWARDED_ID: ${{ secrets.VITE_ADMOB_ANDROID_REWARDED_ID }}
+          VITE_ADMOB_TESTING: 'true'
         run: |
-          npm ci
           npm run build
           npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
-      - name: Inject Production AdMob App ID (if configured)
-        env:
-          ADMOB_APP_ID: ${{ secrets.ADMOB_ANDROID_APP_ID }}
-        run: |
-          if [ -n "$ADMOB_APP_ID" ]; then
-            sed -i "s|ca-app-pub-3940256099942544~3347511713|${ADMOB_APP_ID}|g" android/app/src/main/AndroidManifest.xml
-            echo "Injected production AdMob App ID into AndroidManifest.xml"
-          else
-            echo "Using test AdMob App ID"
-          fi
+      - name: Upload Debug APK (Safe for Testing on Your Phone)
+        uses: actions/upload-artifact@v4
+        with:
+          name: puzzle-arcade-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Decode Release Keystore (if configured)
         env:
@@ -65,28 +62,30 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
-            echo "Release keystore decoded for signed AAB"
+            echo "Release keystore decoded for signed store build"
           else
-            echo "No release keystore secret configured; building unsigned release AAB"
+            echo "No release keystore secret configured; building unsigned release APK/AAB"
           fi
 
-      - name: Build Debug APK & Release AAB
-        working-directory: android
+      - name: Build Release APK & AAB (Live Production AdMob Ads)
         env:
+          VITE_ADMOB_TESTING: 'false'
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug bundleRelease
+          npm run build
+          npx cap sync android
+          cd android
+          ./gradlew assembleRelease bundleRelease
 
-      - name: Upload Debug APK (install on phone)
+      - name: Upload Release APK (Amazon Appstore / Direct Store)
         uses: actions/upload-artifact@v4
         with:
-          name: puzzle-arcade-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: puzzle-arcade-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
 
-      - name: Upload Release AAB (Google Play)
+      - name: Upload Release AAB (Google Play / Amazon Appstore)
         uses: actions/upload-artifact@v4
         with:
           name: puzzle-arcade-release-aab

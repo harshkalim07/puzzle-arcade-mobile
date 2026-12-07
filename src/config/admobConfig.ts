@@ -2,8 +2,7 @@ import { Capacitor } from '@capacitor/core';
 
 /**
  * Official Google AdMob Test Ad Unit IDs.
- * Never load live ads during local development/testing — AdMob may suspend
- * accounts that generate test traffic on production Ad Unit IDs.
+ * Used automatically whenever VITE_ADMOB_TESTING !== "false".
  */
 export const GOOGLE_TEST_AD_UNITS = {
   android: {
@@ -16,6 +15,15 @@ export const GOOGLE_TEST_AD_UNITS = {
     interstitial: 'ca-app-pub-3940256099942544/4411468910',
     rewarded: 'ca-app-pub-3940256099942544/1712485313',
   },
+} as const;
+
+/**
+ * Real Google AdMob Ad Unit IDs for Puzzle Arcade Hub (Android).
+ */
+export const PRODUCTION_ANDROID_AD_UNITS = {
+  banner: 'ca-app-pub-7109249094178324/9485018364',
+  interstitial: 'ca-app-pub-7109249094178324/7321889455',
+  rewarded: 'ca-app-pub-7109249094178324/5354201662',
 } as const;
 
 export const ADMOB_POLICY = {
@@ -58,12 +66,12 @@ export function getAdUnitIds(): {
   }
 
   return {
-    banner: import.meta.env.VITE_ADMOB_ANDROID_BANNER_ID || GOOGLE_TEST_AD_UNITS.android.banner,
+    banner: import.meta.env.VITE_ADMOB_ANDROID_BANNER_ID || PRODUCTION_ANDROID_AD_UNITS.banner,
     interstitial:
       import.meta.env.VITE_ADMOB_ANDROID_INTERSTITIAL_ID ||
-      GOOGLE_TEST_AD_UNITS.android.interstitial,
+      PRODUCTION_ANDROID_AD_UNITS.interstitial,
     rewarded:
-      import.meta.env.VITE_ADMOB_ANDROID_REWARDED_ID || GOOGLE_TEST_AD_UNITS.android.rewarded,
+      import.meta.env.VITE_ADMOB_ANDROID_REWARDED_ID || PRODUCTION_ANDROID_AD_UNITS.rewarded,
     testing: false,
   };
 }

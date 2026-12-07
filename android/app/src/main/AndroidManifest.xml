@@ -28,11 +28,10 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Google AdMob App ID (Currently set to Google's official Android test App ID) -->
-        <!-- Replace android:value with your real AdMob App ID before Play Store release -->
+        <!-- Google AdMob App ID for Puzzle Arcade Hub -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713"
+            android:value="ca-app-pub-7109249094178324~3202294007"
         />
     </application>
 
